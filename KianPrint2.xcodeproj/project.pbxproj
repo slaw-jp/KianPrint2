@@ -10,8 +10,10 @@
 		100000000000000000000002 /* DocumentController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* DocumentController.swift */; };
 		100000000000000000000003 /* FileMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* FileMonitor.swift */; };
 		100000000000000000000004 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000004 /* ContentView.swift */; };
+		100000000000000000000008 /* NotationGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000008 /* NotationGuide.swift */; };
 		100000000000000000000005 /* KianPrintCore in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000002 /* KianPrintCore */; };
 		100000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* Assets.xcassets */; };
+		100000000000000000000009 /* Samples in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000009 /* Samples */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,9 +21,11 @@
 		200000000000000000000002 /* DocumentController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentController.swift; sourceTree = "<group>"; };
 		200000000000000000000003 /* FileMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileMonitor.swift; sourceTree = "<group>"; };
 		200000000000000000000004 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		200000000000000000000008 /* NotationGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotationGuide.swift; sourceTree = "<group>"; };
 		200000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		200000000000000000000006 /* KianPrint2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KianPrint2.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		200000000000000000000007 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		200000000000000000000009 /* Samples */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Samples; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -55,8 +59,10 @@
 				200000000000000000000002 /* DocumentController.swift */,
 				200000000000000000000003 /* FileMonitor.swift */,
 				200000000000000000000004 /* ContentView.swift */,
+				200000000000000000000008 /* NotationGuide.swift */,
 				200000000000000000000005 /* Info.plist */,
 				200000000000000000000007 /* Assets.xcassets */,
+				200000000000000000000009 /* Samples */,
 			);
 			path = KianPrint2;
 			sourceTree = "<group>";
@@ -118,6 +124,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				100000000000000000000006 /* Assets.xcassets in Resources */,
+				100000000000000000000009 /* Samples in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -132,6 +139,7 @@
 				100000000000000000000002 /* DocumentController.swift in Sources */,
 				100000000000000000000003 /* FileMonitor.swift in Sources */,
 				100000000000000000000004 /* ContentView.swift in Sources */,
+				100000000000000000000008 /* NotationGuide.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -179,12 +187,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/KianPrint2/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = jp.slaw.KianPrint2;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -199,12 +207,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/KianPrint2/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = jp.slaw.KianPrint2;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

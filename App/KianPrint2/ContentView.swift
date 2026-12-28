@@ -69,7 +69,7 @@ struct ContentView: View {
     }
 }
 
-private struct PageRepresentable: NSViewRepresentable {
+struct PageRepresentable: NSViewRepresentable {
     var page: KianPage
     var zoom: CGFloat
 
@@ -82,7 +82,7 @@ private struct PageRepresentable: NSViewRepresentable {
     }
 }
 
-private final class PageCanvasView: NSView {
+final class PageCanvasView: NSView {
     var page: KianPage?
     var zoom: CGFloat = 1
     override var isFlipped: Bool { true }

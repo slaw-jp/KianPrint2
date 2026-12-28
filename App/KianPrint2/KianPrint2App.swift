@@ -12,6 +12,13 @@ struct KianPrint2App: App {
                 .frame(minWidth: 380, minHeight: 320)
         }
         .commands {
+            CommandGroup(replacing: .help) {
+                Button("記法早見表") { GuideWindow.shared.show() }
+                    .keyboardShortcut("/")
+                Button("サンプル原稿") { GuideWindow.shared.show(samples: true) }
+                Divider()
+                Link("GitHubでREADMEを開く", destination: URL(string: "https://github.com/slaw-jp/KianPrint2#readme")!)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("開く…") { documentController.showOpenPanel() }
                     .keyboardShortcut("o")
