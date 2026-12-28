@@ -300,6 +300,10 @@ final class TypographyTests: XCTestCase {
         }
         XCTAssertGreaterThan(headerCount(regular), 1)
         XCTAssertEqual(headerCount(pure), 1)
+        for option in ["", "; header"] {
+            let tab = try KianParser().parse("\(commonSettings)\n@tab(6, 12R\(option))\n見出し\t内容\n\(rows)\n@end")
+            XCTAssertEqual(headerCount(tab), option.isEmpty ? 1 : KianLayoutEngine().layout(tab).pages.count)
+        }
     }
 
     func testTabColumnWidthsPlacePartyListFields() throws {

@@ -79,21 +79,18 @@ public struct KianParser {
                 continue
             }
 
-            if trimmed.hasPrefix("@table") {
-                let parsed = try parseNewTable(lines: lines, start: index, upperBound: range.upperBound)
-                blocks.append(.table(parsed.table))
-                index = parsed.nextIndex
-                continue
-            }
             if trimmed.hasPrefix("@tab") {
-                let parsed = try parseNewTabbedBlock(lines: lines, start: index, upperBound: range.upperBound)
-                blocks.append(.tabbed(parsed.block))
+                let name = trimmed.hasPrefix("@table") ? "table" : "tab"
+                let parsed = try parseCollection(lines: lines, start: index, upperBound: range.upperBound, name: name)
+                blocks.append(parsed.block)
                 index = parsed.nextIndex
                 continue
             }
-
+            if trimmed.hasPrefix("@align(") {
+                throw KianIssue(line: index + 1, message: "@align は @table または @tab の中に書いてください。")
+            }
             if trimmed == "@end" || line.hasSuffix("@end") {
-                throw KianIssue(line: index + 1, message: "@end は @table または @tab の最終データ行の末尾にだけ書けます。")
+                throw KianIssue(line: index + 1, message: "@end は @table または @tab の中にだけ書けます。")
             }
 
             if index + 1 < range.upperBound,
@@ -206,17 +203,18 @@ public struct KianParser {
     private struct CollectionStart {
         var widths: [CGFloat]
         var alignments: [KianColumnAlignment]
-        var pureTable: Bool
+        var repeatsHeader: Bool
+        var legacy: Bool
     }
 
     private func parseCollectionStart(_ rawLine: String, name: String, line: Int) throws -> CollectionStart {
         let source = rawLine.trimmingCharacters(in: .whitespaces)
         if source.hasSuffix("{") {
-            throw KianIssue(line: line, message: "KianPrint2の旧 @\(name) 文法は使用できません。{ } を除き、最終データ行を @end で閉じてください。")
+            throw KianIssue(line: line, message: "KianPrint2の旧 @\(name) 文法は使用できません。{ } を除き、最後に独立行で @end を書いてください。")
         }
         let prefix = "@\(name)("
         guard source.hasPrefix(prefix), let close = source.firstIndex(of: ")") else {
-            throw KianIssue(line: line, message: "@\(name) は @\(name)(6,6)left<Tab>right の形式で指定してください。")
+            throw KianIssue(line: line, message: "@\(name) は @\(name)(6, 6R) の形式で指定してください。")
         }
         let argumentStart = source.index(source.startIndex, offsetBy: prefix.count)
         let argument = String(source[argumentStart..<close])
@@ -232,32 +230,47 @@ public struct KianParser {
         guard (1...2).contains(components.count) else {
             throw KianIssue(line: line, message: "@\(name) の列幅指定が正しくありません。")
         }
-        let widths = try parsePositiveNumbers(String(components[0]), line: line, description: "列幅")
-        var pureTable = false
-        if components.count == 2 {
-            guard name == "table",
-                  components[1].trimmingCharacters(in: .whitespaces).lowercased() == "puretable" else {
-                throw KianIssue(line: line, message: "@table のオプションには puretable だけを指定できます。")
-            }
-            pureTable = true
+        let option = components.count == 2 ? components[1].trimmingCharacters(in: .whitespaces).lowercased() : nil
+        let repeats: Bool
+        switch option {
+        case nil: repeats = name == "table"
+        case "header": repeats = true
+        case "noheader": repeats = false
+        case "puretable" where name == "table": repeats = false
+        default: throw KianIssue(line: line, message: "見出しは header または noheader で指定してください。")
         }
-        let alignments = try normalizedAlignments(from: tail, columnCount: widths.count, line: line)
-        return CollectionStart(widths: widths, alignments: alignments, pureTable: pureTable)
+        var widths: [CGFloat] = []
+        var alignments: [KianColumnAlignment] = []
+        for field in components[0].split(omittingEmptySubsequences: false, whereSeparator: { ",，、".contains($0) }) {
+            var value = field.trimmingCharacters(in: .whitespaces)
+            if let last = value.last, let alignment = shortAlignment(String(last)) {
+                guard tail.isEmpty else {
+                    throw KianIssue(line: line, message: "列幅の L/C/R と旧配置指定は併用できません。")
+                }
+                value.removeLast()
+                alignments.append(alignment)
+            } else {
+                alignments.append(.leading)
+            }
+            guard let width = Double(value), width.isFinite, width > 0 else {
+                throw KianIssue(line: line, message: "列幅は正の数で、配置は L/C/R で指定してください。例: 4C, 8, 6R")
+            }
+            widths.append(CGFloat(width))
+        }
+        if !tail.isEmpty {
+            alignments = try normalizedAlignments(from: tail, columnCount: widths.count, line: line)
+        }
+        return CollectionStart(widths: widths, alignments: alignments, repeatsHeader: repeats,
+                               legacy: !tail.isEmpty || option == "puretable")
     }
 
-    private func parsePositiveNumbers(
-        _ raw: String,
-        line: Int,
-        description: String
-    ) throws -> [CGFloat] {
-        let values = raw.split { $0 == "," || $0 == "，" || $0 == "、" }
-        let numbers = values.compactMap {
-            Double($0.trimmingCharacters(in: .whitespaces)).map { CGFloat($0) }
+    private func shortAlignment(_ value: String) -> KianColumnAlignment? {
+        switch value.uppercased() {
+        case "L": return .leading
+        case "C": return .center
+        case "R": return .trailing
+        default: return nil
         }
-        guard !values.isEmpty, numbers.count == values.count, numbers.allSatisfy({ $0 > 0 }) else {
-            throw KianIssue(line: line, message: "\(description)は正の数をカンマ区切りで指定してください。")
-        }
-        return numbers
     }
 
     private func normalizedAlignments(from raw: String, columnCount: Int, line: Int) throws -> [KianColumnAlignment] {
@@ -284,103 +297,63 @@ public struct KianParser {
         return try normalizedAlignments(from: raw, columnCount: columnCount, line: line)
     }
 
-    private func parseNewTable(
-        lines: [String],
-        start: Int,
-        upperBound: Int
-    ) throws -> (table: KianTable, nextIndex: Int) {
-        let declaration = try parseCollectionStart(lines[start], name: "table", line: start + 1)
-        var currentAlignments = declaration.alignments
-        var parsedRows: [KianTableRow] = []
-        var index = start + 1
-        var foundEnd = false
-
-        while index < upperBound {
-            let raw = lines[index]
-            let endsBlock = raw.hasSuffix("@end")
-            let content = endsBlock ? String(raw.dropLast(4)) : raw
-            if endsBlock && content.isEmpty {
-                throw KianIssue(line: index + 1, message: "@end は独立行にせず、最終データ行の末尾に書いてください。")
+    private func parseCollection(
+        lines: [String], start: Int, upperBound: Int, name: String
+    ) throws -> (block: KianBlock, nextIndex: Int) {
+        let spec = try parseCollectionStart(lines[start], name: name, line: start + 1)
+        let count = spec.widths.count
+        var rows: [KianTabbedLine] = []
+        var alignment = spec.alignments
+        var centerHeader = spec.repeatsHeader && !spec.legacy
+        var end: Int?
+        for i in (start + 1)..<upperBound {
+            let raw = lines[i]
+            let command = raw.trimmingCharacters(in: .whitespaces)
+            if command == "@end" {
+                end = i
+                break
             }
-            if !parsedRows.isEmpty, let changed = try alignmentDeclaration(content, columnCount: declaration.widths.count, line: index + 1) {
-                guard !endsBlock else {
-                    throw KianIssue(line: index + 1, message: "@end は配置宣言ではなく最終データ行の末尾に書いてください。")
+            if command.hasPrefix("@align") {
+                let fields = command.dropFirst(7).dropLast().split(separator: ",", omittingEmptySubsequences: false)
+                let values = fields.compactMap { shortAlignment($0.trimmingCharacters(in: .whitespaces)) }
+                guard command.hasPrefix("@align("), command.hasSuffix(")"), values.count == fields.count,
+                      values.count == 1 || values.count == count else {
+                    throw KianIssue(line: i + 1, message: "@align は L/C/R を1つまたは列数分指定してください。")
                 }
-                currentAlignments = changed
-                index += 1
+                alignment = values.count == 1 ? Array(repeating: values[0], count: count) : values
+                centerHeader = false
                 continue
             }
-            let cells = try tableCells(content, columnCount: declaration.widths.count, line: index + 1)
-            parsedRows.append(KianTableRow(cells: cells, alignments: currentAlignments, sourceLine: index + 1))
-            index += 1
-            if endsBlock {
-                foundEnd = true
+            if spec.legacy, !rows.isEmpty,
+               let changed = try alignmentDeclaration(raw, columnCount: count, line: i + 1) {
+                alignment = changed
+                continue
+            }
+            let attached = raw.hasSuffix("@end")
+            let cells = try tabbedCells(attached ? String(raw.dropLast(4)) : raw, columnCount: count, line: i + 1)
+            let positions = rows.isEmpty && centerHeader ? Array(repeating: .center, count: count) : alignment
+            rows.append(KianTabbedLine(cells: cells, alignments: positions, sourceLine: i + 1))
+            if attached {
+                end = i
                 break
             }
         }
-        guard foundEnd else {
-            throw KianIssue(line: start + 1, message: "@table の最終データ行を閉じる @end がありません。")
+        guard let end else {
+            throw KianIssue(line: start + 1, message: "@\(name) を閉じる @end がありません。")
         }
-        guard let first = parsedRows.first else {
-            throw KianIssue(line: start + 1, message: "@table には少なくとも1行のデータが必要です。")
+        guard let first = rows.first else {
+            throw KianIssue(line: start + 1, message: "@\(name) には少なくとも1行のデータが必要です。")
         }
-        return (KianTable(
-            headers: first.cells,
-            headerAlignments: first.alignments,
-            rows: Array(parsedRows.dropFirst()),
-            columnWidthsInFontUnits: declaration.widths,
-            repeatsHeader: !declaration.pureTable,
-            sourceLine: first.sourceLine
-        ), index)
-    }
-
-    private func parseNewTabbedBlock(
-        lines: [String],
-        start: Int,
-        upperBound: Int
-    ) throws -> (block: KianTabbedBlock, nextIndex: Int) {
-        let declaration = try parseCollectionStart(lines[start], name: "tab", line: start + 1)
-        var currentAlignments = declaration.alignments
-        var parsedLines: [KianTabbedLine] = []
-        var index = start + 1
-        var foundEnd = false
-
-        while index < upperBound {
-            let raw = lines[index]
-            let endsBlock = raw.hasSuffix("@end")
-            let content = endsBlock ? String(raw.dropLast(4)) : raw
-            if endsBlock && content.isEmpty {
-                throw KianIssue(line: index + 1, message: "@end は独立行にせず、最終データ行の末尾に書いてください。")
-            }
-            if !parsedLines.isEmpty, let changed = try alignmentDeclaration(content, columnCount: declaration.widths.count, line: index + 1) {
-                guard !endsBlock else {
-                    throw KianIssue(line: index + 1, message: "@end は配置宣言ではなく最終データ行の末尾に書いてください。")
-                }
-                currentAlignments = changed
-                index += 1
-                continue
-            }
-            let cells = try tabbedCells(content, columnCount: declaration.widths.count, line: index + 1)
-            parsedLines.append(KianTabbedLine(cells: cells, alignments: currentAlignments, sourceLine: index + 1))
-            index += 1
-            if endsBlock {
-                foundEnd = true
-                break
-            }
+        if name == "tab" {
+            return (.tabbed(KianTabbedBlock(columnWidthsInFontUnits: spec.widths, lines: rows,
+                                            repeatsHeader: spec.repeatsHeader)), end + 1)
         }
-        guard foundEnd else {
-            throw KianIssue(line: start + 1, message: "@tab の最終データ行を閉じる @end がありません。")
+        let body = rows.dropFirst().map {
+            KianTableRow(cells: $0.cells.map(KianTableCell.init), alignments: $0.alignments, sourceLine: $0.sourceLine)
         }
-        return (KianTabbedBlock(columnWidthsInFontUnits: declaration.widths, lines: parsedLines), index)
-    }
-
-    private func tableCells(_ raw: String, columnCount: Int, line: Int) throws -> [KianTableCell] {
-        var values = raw.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-        guard values.count <= columnCount else {
-            throw KianIssue(line: line, message: "列幅の指定数（\(columnCount)）より内容セルの数（\(values.count)）が多いため、Tabを減らしてください。")
-        }
-        while values.count < columnCount { values.append("") }
-        return values.map { KianTableCell(inlines: parseInline($0)) }
+        return (.table(KianTable(headers: first.cells.map(KianTableCell.init), headerAlignments: first.alignments,
+                                 rows: body, columnWidthsInFontUnits: spec.widths,
+                                 repeatsHeader: spec.repeatsHeader, sourceLine: first.sourceLine)), end + 1)
     }
 
     private func tabbedCells(_ raw: String, columnCount: Int, line: Int) throws -> [[KianInline]] {

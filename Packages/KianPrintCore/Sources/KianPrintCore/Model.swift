@@ -224,7 +224,10 @@ public struct KianTabbedBlock: Sendable, Equatable {
     public var columnWidthsInFontUnits: [CGFloat]
     public var lines: [KianTabbedLine]
 
-    public init(columnWidthsInFontUnits: [CGFloat], lines: [KianTabbedLine]) {
+    public var repeatsHeader: Bool
+
+    public init(columnWidthsInFontUnits: [CGFloat], lines: [KianTabbedLine], repeatsHeader: Bool = false) {
+        self.repeatsHeader = repeatsHeader
         self.columnWidthsInFontUnits = columnWidthsInFontUnits
         self.lines = lines
     }

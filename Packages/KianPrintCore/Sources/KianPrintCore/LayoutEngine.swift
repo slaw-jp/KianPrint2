@@ -249,13 +249,19 @@ private final class LayoutBuilder {
         let widths = block.columnWidthsInFontUnits.map { $0 * settings.fontSize }
         var offsets = Array(repeating: CGFloat(0), count: widths.count)
         for index in 1..<offsets.count { offsets[index] = offsets[index - 1] + widths[index - 1] }
-        for row in block.lines {
+        func draw(_ row: KianTabbedLine, isHeader: Bool) {
             let measuredCells = row.cells.enumerated().map { index, inlines -> [KianMeasuredLine] in
                 let attributed = KianTypography.attributedString(from: inlines, settings: settings)
                 return breakTabbedCell(attributed, width: max(1, widths[index]))
             }
             let rowHeight = CGFloat(max(1, measuredCells.map(\.count).max() ?? 1)) * baseAdvance
-            ensureSpace(rowHeight)
+            if cursorY + rowHeight > contentBottom && cursorY > settings.topMargin + 0.5 {
+                newPage(force: false)
+                if !isHeader, block.repeatsHeader, let header = block.lines.first {
+                    draw(header, isHeader: true)
+                    ensureSpace(rowHeight)
+                }
+            }
             for (index, lines) in measuredCells.enumerated() {
                 for (lineIndex, line) in lines.enumerated() {
                     let alignment = index < row.alignments.count ? row.alignments[index] : .leading
@@ -273,6 +279,9 @@ private final class LayoutBuilder {
                 }
             }
             cursorY += rowHeight
+        }
+        for (index, row) in block.lines.enumerated() {
+            draw(row, isHeader: index == 0)
         }
     }
 

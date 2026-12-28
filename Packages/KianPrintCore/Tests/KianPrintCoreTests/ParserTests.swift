@@ -217,12 +217,33 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(block.lines[0].cells[0].map(\.text).joined(), "　訴訟物の価額")
     }
 
-    func testEndMustBeAttachedToFinalDataLine() {
-        XCTAssertThrowsError(try KianParser().parse("""
-        @tab(6,6)left\tright
-        項目\t値
+    func testColumnSpecAndAlignmentChanges() throws {
+        let doc = try KianParser().parse("""
+        @table(4C, 8, 3.5R)
+        一\t二\t三
+        left\tcenter\tright
+        @align(R,C,L)
+        あ
+        @align(C)
+        い
         @end
-        """))
+        本文
+        """)
+        XCTAssertEqual(doc.blocks.count, 2)
+        guard case .table(let t) = doc.blocks[0] else { return XCTFail() }
+        XCTAssertEqual(t.columnWidthsInFontUnits, [4,8,3.5])
+        XCTAssertEqual(t.headerAlignments, [.center,.center,.center])
+        XCTAssertEqual(t.rows.map(\.alignments), [[.center,.leading,.trailing], [.trailing,.center,.leading], [.center,.center,.center]])
+        let plain = try KianParser().parse("@table(4L, 8R; noheader)\nA\tB\n@end")
+        guard case .table(let table) = plain.blocks[0] else { return XCTFail() }
+        XCTAssertFalse(table.repeatsHeader)
+        XCTAssertEqual(table.headerAlignments, [.leading,.trailing])
+    }
+
+    func testInvalidCollectionCommands() {
+        for input in ["@tab(4X)", "@table(2,,3)", "@table(2; foo)", "@tab(1,2,3)\n@align(C,L)", "@tab(2)\n@align(X)", "@align(C)"] {
+            XCTAssertThrowsError(try KianParser().parse(input + "\nA\n@end"))
+        }
     }
 
     func testLineEndAlignmentAndAbsoluteSizeModifiers() throws {
